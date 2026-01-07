@@ -1,0 +1,113 @@
+name: Build Tauri App
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: x86_64-pc-windows-msvc # Standard target for Windows
+
+      - name: Install WebView2 (required by Tauri on Windows)
+        run: |
+          # This step might not be strictly necessary as GitHub Actions runners usually have it
+          # But it's good to ensure it's there or install if missing
+          # For self-hosted runners, you might need to install it manually
+          echo "WebView2 is usually pre-installed on GitHub Actions Windows runners."
+
+      - name: Install npm dependencies
+        run: npm install --prefix ./fpconnect
+
+      - name: Build Windows MSI
+        run: npm run tauri build --prefix ./fpconnect
+
+      - name: Upload Windows MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msi
+          path: fpconnect/src-tauri/target/release/bundle/msi/*.msi
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: aarch64-apple-darwin # Target for Apple Silicon (M1/M2)
+
+      - name: Install npm dependencies
+        run: npm install --prefix ./fpconnect
+
+      - name: Build macOS DMG
+        run: npm run tauri build --prefix ./fpconnect
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: fpconnect/src-tauri/target/release/bundle/dmg/*.dmg
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: x86_64-unknown-linux-gnu # Standard target for Linux
+
+      - name: Install Linux dependencies
+        # Required for Tauri on Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.0-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Install npm dependencies
+        run: npm install --prefix ./fpconnect
+
+      - name: Build Linux AppImage
+        run: npm run tauri build --prefix ./fpconnect
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: fpconnect/src-tauri/target/release/bundle/appimage/*.AppImage
